@@ -685,6 +685,43 @@ export async function runLocalAction<T = unknown>(action: string, token: string,
     })) as T;
   }
 
+  if (action === 'demo_login') {
+    const requestedRole = String(data.peran || 'superadmin') === 'operator' ? 'operator' : 'superadmin';
+    const demoUserId = requestedRole === 'operator' ? 'USR-DEMO-OPERATOR' : 'USR-SUPERADMIN';
+    let user = db.pengguna.find((u) => u.id === demoUserId);
+    if (!user && requestedRole === 'operator') {
+      user = {
+        id: 'USR-DEMO-OPERATOR',
+        username: 'kasir_demo',
+        nama: 'Kasir Demo (Operator)',
+        no_hp: '081234567890',
+        peran: 'operator',
+        password_hash: '',
+        salt: '',
+        aktif: 'TRUE',
+        dibuat_pada: new Date().toISOString(),
+        login_terakhir: new Date().toISOString(),
+      };
+      db.pengguna.push(user);
+    }
+    if (!user) {
+      user = db.pengguna[0];
+    }
+    const newToken = `DEMO-${randomStr(36)}`;
+    const kadaluarsa = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
+    db.sesi.push({ token: newToken, id_pengguna: user.id, peran: user.peran, kadaluarsa });
+    saveDb(db);
+    return {
+      token: newToken,
+      id_pengguna: user.id,
+      username: user.username,
+      nama: requestedRole === 'superadmin' ? `${user.nama} (Demo)` : user.nama,
+      peran: user.peran,
+      wajib_ganti_password: false,
+      kadaluarsa,
+    } as T;
+  }
+
   if (action === 'login') {
     const username = String(data.username || '').trim().toLowerCase();
     const password = String(data.password || '');

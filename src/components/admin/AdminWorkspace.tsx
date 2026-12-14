@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, LogOut, RefreshCw, Store } from 'lucide-react';
-import { callApi } from '../../api/client';
+import { Bell, Lock, LogOut, RefreshCw, Store } from 'lucide-react';
+import { callApi, isDemoToken } from '../../api/client';
 import { AdminDataResponse, MenuItem, SessionUser } from '../../types';
 import { DynamicIcon } from '../DynamicIcon';
 import {
@@ -26,7 +26,9 @@ import {
 
 interface AdminWorkspaceProps {
   session: SessionUser;
+  initialMenu?: string;
   onLogout: () => void;
+  onLockScreen?: () => void;
   onBackToStore: () => void;
 }
 
@@ -52,11 +54,17 @@ function playNotificationBeep() {
 
 export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
   session,
+  initialMenu = 'op_dashboard',
   onLogout,
+  onLockScreen,
   onBackToStore,
 }) => {
   const [data, setData] = useState<AdminDataResponse | null>(null);
-  const [activeMenu, setActiveMenu] = useState('op_dashboard');
+  const [activeMenu, setActiveMenu] = useState(initialMenu);
+
+  useEffect(() => {
+    if (initialMenu) setActiveMenu(initialMenu);
+  }, [initialMenu]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const prevPendingCount = useRef<number | null>(null);
@@ -220,6 +228,16 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
             <Store className="w-4 h-4" />
             <span>Lihat Halaman Toko</span>
           </button>
+          {onLockScreen && (
+            <button
+              type="button"
+              onClick={onLockScreen}
+              className="min-h-[40px] px-3 rounded-xl border border-teal-200 text-sm font-semibold text-teal-800 hover:bg-teal-50 inline-flex items-center gap-2"
+            >
+              <Lock className="w-4 h-4" />
+              <span>Kunci Cepat</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onLogout}
@@ -254,6 +272,16 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Muat Ulang</span>
             </button>
+            {onLockScreen && (
+              <button
+                type="button"
+                onClick={onLockScreen}
+                className="lg:hidden min-h-[38px] px-3 rounded-xl border border-teal-200 text-xs font-semibold text-teal-800 inline-flex items-center gap-1"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Kunci</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onLogout}
@@ -264,7 +292,21 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({
           </div>
         </div>
 
-        <div className="p-4 sm:p-6 max-w-6xl mx-auto">
+        <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-4">
+          {isDemoToken(session.token) && (
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 flex flex-wrap items-center justify-between gap-3 no-print">
+              <p className="text-sm font-medium">
+                <strong>Mode Simulasi Demo Aktif:</strong> Anda dapat mencoba seluruh menu ({session.peran === 'superadmin' ? 'Super Admin & Kasir' : 'Kasir & Operator'}) dengan bebas. Data hanya tersimpan di browser dan tidak mengubah Spreadsheet asli.
+              </p>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="px-3.5 py-2 rounded-xl bg-amber-900 text-white text-xs font-bold hover:bg-amber-950 whitespace-nowrap"
+              >
+                Keluar dari Demo
+              </button>
+            </div>
+          )}
           {loading && !data ? (
             <div className="space-y-4">
               <div className="h-28 bg-white border border-slate-200 rounded-2xl animate-pulse" />

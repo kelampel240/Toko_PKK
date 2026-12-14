@@ -12,6 +12,7 @@ import { OrderTracker } from './components/OrderTracker';
 import { Storefront } from './components/Storefront';
 import { CartItem, Pesanan, PublicDataResponse, SessionUser } from './types';
 import { getWhatsAppUrl } from './utils/format';
+import { removeQuickAccess } from './utils/quickAccess';
 import { isInsideSurabaya } from './utils/surabaya';
 
 const AdminWorkspace = lazy(() =>
@@ -42,8 +43,45 @@ const DEFAULT_SETTINGS: PublicDataResponse['pengaturan'] = {
   pengumuman: 'Pesan mudah dari rumah. Ambil di Balai Kelurahan Ampel atau diantar khusus wilayah Surabaya.',
 };
 
+function resolveRouteFromHash(hasSession: boolean): { view: ViewMode; adminMenu?: string } | null {
+  const h = window.location.hash.replace(/^#/, '').toLowerCase().trim();
+  if (h === 'petugas' || h === 'masuk' || h === 'login') {
+    return { view: hasSession ? 'admin' : 'login' };
+  }
+  if (h === 'admin') {
+    return { view: hasSession ? 'admin' : 'login' };
+  }
+  if (h === 'kasir') {
+    return { view: hasSession ? 'admin' : 'login', adminMenu: 'op_kasir' };
+  }
+  if (h === 'lacak') {
+    return { view: 'lacak' };
+  }
+  if (h === 'pesanan') {
+    return { view: 'pesanan_saya' };
+  }
+  return null;
+}
+
 export default function App() {
-  const [view, setView] = useState<ViewMode>('beranda');
+  const [session, setSession] = useState<SessionUser | null>(() => {
+    try {
+      const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as SessionUser) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [initialAdminMenu, setInitialAdminMenu] = useState<string>(() => {
+    const route = resolveRouteFromHash(false);
+    return route?.adminMenu || 'op_dashboard';
+  });
+
+  const [view, setView] = useState<ViewMode>(() => {
+    const hasSess = Boolean(localStorage.getItem(SESSION_STORAGE_KEY));
+    return resolveRouteFromHash(hasSess)?.view || 'beranda';
+  });
   const [publicData, setPublicData] = useState<PublicDataResponse | null>(null);
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [publicError, setPublicError] = useState('');
@@ -54,15 +92,6 @@ export default function App() {
       return raw ? (JSON.parse(raw) as CartItem[]) : [];
     } catch {
       return [];
-    }
-  });
-
-  const [session, setSession] = useState<SessionUser | null>(() => {
-    try {
-      const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-      return raw ? (JSON.parse(raw) as SessionUser) : null;
-    } catch {
-      return null;
     }
   });
 
@@ -91,6 +120,17 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
   }, [cart]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const route = resolveRouteFromHash(Boolean(session));
+      if (!route) return;
+      if (route.adminMenu) setInitialAdminMenu(route.adminMenu);
+      setView(route.view);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [session]);
 
   // Validasi ulang sesi admin bila ada
   useEffect(() => {
@@ -158,12 +198,19 @@ export default function App() {
 
   const handleLogout = async () => {
     if (session) {
+      removeQuickAccess(session.id_pengguna);
       await callApi('logout', {}, session.token).catch(() => {});
     }
     localStorage.removeItem(SESSION_STORAGE_KEY);
     setSession(null);
     setView('beranda');
     loadPublic();
+  };
+
+  const handleLockAdmin = () => {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    setSession(null);
+    setView('login');
   };
 
   // Mode Panel Operator / Super Admin (lazy-loaded agar halaman pembeli ringan)
@@ -178,7 +225,9 @@ export default function App() {
       >
         <AdminWorkspace
           session={session}
+          initialMenu={initialAdminMenu}
           onLogout={handleLogout}
+          onLockScreen={handleLockAdmin}
           onBackToStore={() => {
             loadPublic();
             setView('beranda');

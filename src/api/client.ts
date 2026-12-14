@@ -62,12 +62,16 @@ function normalizePayload(action: string, payload: unknown): unknown {
   return payload;
 }
 
+export function isDemoToken(token = ''): boolean {
+  return token.startsWith('DEMO-');
+}
+
 export async function callApi<T = unknown>(
   action: string,
   data: Record<string, unknown> = {},
   token = ''
 ): Promise<T> {
-  if (!isRemoteMode) {
+  if (!isRemoteMode || isDemoToken(token) || action === 'demo_login') {
     return runLocalAction<T>(action, token, data);
   }
 
