@@ -14,7 +14,13 @@ import {
 } from 'lucide-react';
 import { CartItem, Kategori, PengaturanMap, Produk, PromoProduk, Voucher } from '../types';
 import { formatRupiah } from '../utils/format';
-import { HERO_IMAGE_PATH, getFallbackProductImage, normalizeImageUrl, resolveProductImage } from '../utils/productImages';
+import {
+  HERO_IMAGE_PATH,
+  getFallbackProductImage,
+  getResponsiveImageProps,
+  normalizeImageUrl,
+  resolveProductImage,
+} from '../utils/productImages';
 import { DynamicIcon } from './DynamicIcon';
 
 interface StorefrontProps {
@@ -160,13 +166,17 @@ export const Storefront: React.FC<StorefrontProps> = ({
             </div>
           </div>
 
-          <div className="lg:col-span-6 min-h-[240px] lg:min-h-[400px] bg-slate-100 relative overflow-hidden">
+          <div className="lg:col-span-6 h-44 sm:h-64 lg:h-auto lg:min-h-[400px] bg-slate-100 relative overflow-hidden">
             <img
-              src={normalizeImageUrl(pengaturan.banner_url) || HERO_IMAGE_PATH}
+              src={normalizeImageUrl(pengaturan.banner_url, 640) || HERO_IMAGE_PATH}
+              {...getResponsiveImageProps(pengaturan.banner_url, 'hero')}
               alt={pengaturan.nama_toko}
               referrerPolicy="no-referrer"
+              decoding="async"
+              fetchPriority="high"
               onError={(e) => {
                 if (e.currentTarget.src !== HERO_IMAGE_PATH) {
+                  e.currentTarget.removeAttribute('srcset');
                   e.currentTarget.src = HERO_IMAGE_PATH;
                 }
               }}
@@ -342,15 +352,18 @@ export const Storefront: React.FC<StorefrontProps> = ({
                   key={p.kode}
                   className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md"
                 >
-                  <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                  <div className="relative aspect-[16/10] sm:aspect-[4/3] bg-slate-100 overflow-hidden">
                     <img
-                      src={resolveProductImage(p.kode, p.foto_url, p.id_kategori)}
+                      src={resolveProductImage(p.kode, p.foto_url, p.id_kategori, 480)}
+                      {...getResponsiveImageProps(p.foto_url, 'card')}
                       alt={p.nama}
                       loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={(e) => {
                         const fb = getFallbackProductImage(p.kode, p.id_kategori);
                         if (e.currentTarget.src !== fb) {
+                          e.currentTarget.removeAttribute('srcset');
                           e.currentTarget.src = fb;
                         }
                       }}

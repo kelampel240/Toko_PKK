@@ -348,9 +348,11 @@ export const CheckoutFlow: React.FC<CheckoutFlowProps> = ({
                 {cartDetails.map(({ kode, qty, produk }) => (
                   <div key={kode} className="p-4 sm:p-5 flex items-center gap-4">
                     <img
-                      src={resolveProductImage(produk.kode, produk.foto_url, produk.id_kategori)}
+                      src={resolveProductImage(produk.kode, produk.foto_url, produk.id_kategori, 240)}
                       alt={produk.nama}
                       referrerPolicy="no-referrer"
+                      loading="lazy"
+                      decoding="async"
                       className="w-20 h-20 rounded-xl object-cover bg-slate-100 shrink-0"
                     />
                     <div className="flex-1 min-w-0">

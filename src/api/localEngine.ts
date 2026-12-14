@@ -20,6 +20,7 @@ import {
   Voucher,
 } from '../types';
 import { isValidIndoPhone, normalizeIndoPhone } from '../utils/format';
+import { HERO_IMAGE_PATH, resolveProductImage } from '../utils/productImages';
 import { crc16Ccitt } from '../utils/qris';
 import { SURABAYA_KECAMATAN } from '../utils/surabaya';
 
@@ -1080,6 +1081,26 @@ export async function runLocalAction<T = unknown>(action: string, token: string,
 
   if (action === 'unggah_gambar') {
     return { url: String(data.gambar_base64 || '') } as T;
+  }
+
+  if (action === 'daftar_gambar_drive') {
+    const items: Array<{ id: string; name: string; url: string; updatedAt: string }> = [
+      { id: 'demo-hero', name: 'banner_toko_ampel.jpg', url: HERO_IMAGE_PATH, updatedAt: new Date().toISOString() },
+    ];
+    const seen = new Set<string>([HERO_IMAGE_PATH]);
+    db.produk.forEach((p) => {
+      const url = resolveProductImage(p.kode, p.foto_url, p.id_kategori);
+      if (url && !seen.has(url)) {
+        seen.add(url);
+        items.push({
+          id: `demo-${p.kode}`,
+          name: `${p.kode}_${p.nama.toLowerCase().replace(/\s+/g, '_')}.jpg`,
+          url,
+          updatedAt: p.dibuat_pada || new Date().toISOString(),
+        });
+      }
+    });
+    return items as T;
   }
 
   if (session.peran !== 'superadmin') {

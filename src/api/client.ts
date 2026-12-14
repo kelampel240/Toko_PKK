@@ -109,12 +109,16 @@ export async function callApi<T = unknown>(
     }
   }
 
+  const payloadData =
+    action === 'get_public_data' ? { ...data, _ts: Date.now() } : data;
+
   const response = await fetch(API_URL, {
     method: 'POST',
+    cache: 'no-store',
     headers: {
       'Content-Type': 'text/plain;charset=utf-8',
     },
-    body: JSON.stringify({ action, token, data }),
+    body: JSON.stringify({ action, token, data: payloadData }),
   });
 
   if (!response.ok) {

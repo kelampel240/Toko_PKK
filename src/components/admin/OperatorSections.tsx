@@ -7,6 +7,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  FolderOpen,
   HandCoins,
   Minus,
   PackagePlus,
@@ -17,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { callApi } from '../../api/client';
+import { DRIVE_FOLDER_URL, DriveImagePicker } from './DriveImagePicker';
 import {
   AdminDataResponse,
   Inventaris,
@@ -774,6 +776,7 @@ export const OperatorProduk: React.FC<SectionProps> = ({ data, session, onRefres
   const [editing, setEditing] = useState<Partial<Produk> & { stok_awal?: number; gambar_base64?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [processingPhoto, setProcessingPhoto] = useState(false);
+  const [showDrivePicker, setShowDrivePicker] = useState(false);
   const [msg, setMsg] = useState('');
   const [msgError, setMsgError] = useState('');
 
@@ -968,10 +971,11 @@ export const OperatorProduk: React.FC<SectionProps> = ({ data, session, onRefres
               <img
                 src={
                   editing.gambar_base64 ||
-                  resolveProductImage(editing.kode || '', editing.foto_url, editing.id_kategori)
+                  resolveProductImage(editing.kode || '', editing.foto_url, editing.id_kategori, 240)
                 }
                 alt={editing.nama || 'Preview Foto'}
                 referrerPolicy="no-referrer"
+                decoding="async"
                 onError={(e) => {
                   const fb = getFallbackProductImage(editing.kode || '', editing.id_kategori);
                   if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
@@ -1002,6 +1006,22 @@ export const OperatorProduk: React.FC<SectionProps> = ({ data, session, onRefres
                     }}
                     className="text-xs flex-1 min-w-[200px]"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowDrivePicker(true)}
+                    className="px-3 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-semibold text-teal-800 hover:bg-teal-50 inline-flex items-center gap-1.5"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>Pilih dari Drive Toko</span>
+                  </button>
+                  <a
+                    href={DRIVE_FOLDER_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    Buka Folder Drive
+                  </a>
                   {(editing.gambar_base64 || editing.foto_url) && (
                     <button
                       type="button"
@@ -1033,6 +1053,17 @@ export const OperatorProduk: React.FC<SectionProps> = ({ data, session, onRefres
               </div>
             </div>
           </div>
+
+          {showDrivePicker && (
+            <DriveImagePicker
+              token={session.token}
+              title={`Pilih Foto untuk ${editing.nama || editing.kode || 'Produk'}`}
+              onSelect={(url) =>
+                setEditing((prev) => (prev ? { ...prev, foto_url: url, gambar_base64: undefined } : prev))
+              }
+              onClose={() => setShowDrivePicker(false)}
+            />
+          )}
 
           {msgError && <p className="text-sm text-red-700 font-medium">{msgError}</p>}
 
@@ -1068,9 +1099,11 @@ export const OperatorProduk: React.FC<SectionProps> = ({ data, session, onRefres
                 <td className="py-3 px-4">
                   <div className="flex items-center gap-3">
                     <img
-                      src={resolveProductImage(p.kode, p.foto_url, p.id_kategori)}
+                      src={resolveProductImage(p.kode, p.foto_url, p.id_kategori, 240)}
                       alt={p.nama}
                       referrerPolicy="no-referrer"
+                      loading="lazy"
+                      decoding="async"
                       onError={(e) => {
                         const fb = getFallbackProductImage(p.kode, p.id_kategori);
                         if (e.currentTarget.src !== fb) e.currentTarget.src = fb;

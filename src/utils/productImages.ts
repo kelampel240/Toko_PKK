@@ -50,14 +50,32 @@ export function extractDriveFileId(url?: string): string {
   return '';
 }
 
-export function normalizeImageUrl(url?: string): string {
+export function normalizeImageUrl(url?: string, width = 800): string {
   const s = (url || '').trim();
   if (!s) return '';
   const driveId = extractDriveFileId(s);
   if (driveId) {
-    return `https://lh3.googleusercontent.com/d/${driveId}=w800`;
+    return `https://lh3.googleusercontent.com/d/${driveId}=w${width}`;
   }
   return s;
+}
+
+export function getResponsiveImageProps(
+  url?: string,
+  variant: 'card' | 'hero' = 'card'
+): { srcSet?: string; sizes?: string } {
+  const driveId = extractDriveFileId(url);
+  if (!driveId) return {};
+  if (variant === 'hero') {
+    return {
+      srcSet: `https://lh3.googleusercontent.com/d/${driveId}=w480 480w, https://lh3.googleusercontent.com/d/${driveId}=w768 768w, https://lh3.googleusercontent.com/d/${driveId}=w1080 1080w`,
+      sizes: '(max-width: 640px) 480px, (max-width: 1024px) 768px, 640px',
+    };
+  }
+  return {
+    srcSet: `https://lh3.googleusercontent.com/d/${driveId}=w360 360w, https://lh3.googleusercontent.com/d/${driveId}=w540 540w, https://lh3.googleusercontent.com/d/${driveId}=w800 800w`,
+    sizes: '(max-width: 640px) 360px, (max-width: 1024px) 50vw, 420px',
+  };
 }
 
 export function getFallbackProductImage(kode: string, idKategori?: string): string {
@@ -70,8 +88,13 @@ export function getFallbackProductImage(kode: string, idKategori?: string): stri
   return imgKripikPisang;
 }
 
-export function resolveProductImage(kode: string, fotoUrl?: string, idKategori?: string): string {
-  const normalized = normalizeImageUrl(fotoUrl);
+export function resolveProductImage(
+  kode: string,
+  fotoUrl?: string,
+  idKategori?: string,
+  width = 640
+): string {
+  const normalized = normalizeImageUrl(fotoUrl, width);
   if (normalized !== '') {
     return normalized;
   }

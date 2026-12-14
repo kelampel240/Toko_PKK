@@ -5,6 +5,8 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  ExternalLink,
+  FolderOpen,
   GripVertical,
   Plus,
   QrCode,
@@ -14,6 +16,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { callApi } from '../../api/client';
+import { DRIVE_FOLDER_URL, DriveImagePicker } from './DriveImagePicker';
 import {
   AdminDataResponse,
   MenuItem,
@@ -39,6 +42,7 @@ export const SuperAdminPengaturan: React.FC<SuperAdminProps> = ({ data, session,
   const [form, setForm] = useState<PengaturanMap>({ ...data.pengaturan });
   const [logoBase64, setLogoBase64] = useState<string>('');
   const [bannerBase64, setBannerBase64] = useState<string>('');
+  const [driveTarget, setDriveTarget] = useState<'logo' | 'banner' | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -74,7 +78,18 @@ export const SuperAdminPengaturan: React.FC<SuperAdminProps> = ({ data, session,
   return (
     <form onSubmit={handleSave} className="space-y-6 max-w-4xl">
       <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
-        <h2 className="text-xl font-bold text-slate-900">Identitas &amp; Tampilan Toko</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold text-slate-900">Identitas &amp; Tampilan Toko</h2>
+          <a
+            href={DRIVE_FOLDER_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>Buka Folder Gambar Google Drive</span>
+          </a>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1">Nama Toko</label>
@@ -120,17 +135,27 @@ export const SuperAdminPengaturan: React.FC<SuperAdminProps> = ({ data, session,
               className="w-full p-3 rounded-xl border border-slate-300 text-sm"
             />
           </div>
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">Logo Toko (tampil di header &amp; tengah QRIS)</label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (f) setLogoBase64(await fileToCompressedBase64(f, 400, 0.85));
-              }}
-              className="text-xs w-full"
-            />
+          <div className="space-y-2">
+            <label className="block text-sm font-semibold text-slate-700">Logo Toko (tampil di header &amp; tengah QRIS)</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (f) setLogoBase64(await fileToCompressedBase64(f, 400, 0.85));
+                }}
+                className="text-xs flex-1 min-w-[180px]"
+              />
+              <button
+                type="button"
+                onClick={() => setDriveTarget('logo')}
+                className="px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-semibold text-teal-800 hover:bg-teal-50 inline-flex items-center gap-1"
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>Pilih dari Drive</span>
+              </button>
+            </div>
             {(logoBase64 || form.logo_url) && (
               <div className="mt-2 flex items-center gap-3">
                 <img
@@ -152,17 +177,27 @@ export const SuperAdminPengaturan: React.FC<SuperAdminProps> = ({ data, session,
               </div>
             )}
           </div>
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">Gambar Banner Beranda</label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (f) setBannerBase64(await fileToCompressedBase64(f, 1200, 0.82));
-              }}
-              className="text-xs w-full"
-            />
+          <div className="space-y-2">
+            <label className="block text-sm font-semibold text-slate-700">Gambar Banner Beranda</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (f) setBannerBase64(await fileToCompressedBase64(f, 1200, 0.82));
+                }}
+                className="text-xs flex-1 min-w-[180px]"
+              />
+              <button
+                type="button"
+                onClick={() => setDriveTarget('banner')}
+                className="px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-semibold text-teal-800 hover:bg-teal-50 inline-flex items-center gap-1"
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>Pilih dari Drive</span>
+              </button>
+            </div>
             {(bannerBase64 || form.banner_url) && (
               <div className="mt-2 flex items-center gap-3">
                 <img
@@ -186,6 +221,23 @@ export const SuperAdminPengaturan: React.FC<SuperAdminProps> = ({ data, session,
           </div>
         </div>
       </div>
+
+      {driveTarget && (
+        <DriveImagePicker
+          token={session.token}
+          title={driveTarget === 'logo' ? 'Pilih Logo Toko dari Google Drive' : 'Pilih Banner Beranda dari Google Drive'}
+          onSelect={(url) => {
+            if (driveTarget === 'logo') {
+              setLogoBase64('');
+              setForm((prev) => ({ ...prev, logo_url: url }));
+            } else {
+              setBannerBase64('');
+              setForm((prev) => ({ ...prev, banner_url: url }));
+            }
+          }}
+          onClose={() => setDriveTarget(null)}
+        />
+      )}
 
       <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
         <h2 className="text-xl font-bold text-slate-900">Operasional, Pengantaran &amp; Wilayah Surabaya</h2>

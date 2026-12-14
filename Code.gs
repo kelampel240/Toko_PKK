@@ -150,7 +150,8 @@ function doPost(e) {
       'catat_setoran_mitra': handleCatatSetoranMitra_,
       'tambah_kas_operasional': handleTambahKasOperasional_,
       'simpan_inventaris': handleSimpanInventaris_,
-      'unggah_gambar': handleUnggahGambar_
+      'unggah_gambar': handleUnggahGambar_,
+      'daftar_gambar_drive': handleDaftarGambarDrive_
     };
 
     if (operatorActions[action]) {
@@ -1603,6 +1604,47 @@ function handleUnggahGambar_(session, data) {
   var url = saveBase64ToDrive_(data.gambar_base64, String(data.prefix || 'img'));
   writeLog_(session.username, 'UNGGAH_GAMBAR', url);
   return { url: url };
+}
+
+function handleDaftarGambarDrive_() {
+  var rootFolder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
+  var items = [];
+  var seen = {};
+
+  function collectFromFolder(folder, prefix) {
+    var files = folder.getFiles();
+    while (files.hasNext() && items.length < 60) {
+      var file = files.next();
+      var mime = String(file.getMimeType() || '');
+      if (mime.indexOf('image/') !== 0) continue;
+      var fid = file.getId();
+      if (seen[fid]) continue;
+      seen[fid] = true;
+      try {
+        if (file.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) {
+          file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        }
+      } catch (e) {}
+      items.push({
+        id: fid,
+        name: prefix ? (prefix + ' / ' + file.getName()) : file.getName(),
+        url: 'https://lh3.googleusercontent.com/d/' + fid + '=w800',
+        updatedAt: file.getLastUpdated().toISOString()
+      });
+    }
+  }
+
+  collectFromFolder(rootFolder, '');
+  var subfolders = rootFolder.getFolders();
+  while (subfolders.hasNext() && items.length < 60) {
+    var sub = subfolders.next();
+    collectFromFolder(sub, sub.getName());
+  }
+
+  items.sort(function (a, b) {
+    return a.updatedAt < b.updatedAt ? 1 : -1;
+  });
+  return items;
 }
 
 /* ============================================================================

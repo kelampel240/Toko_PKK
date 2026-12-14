@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, MapPin, MessageCircle, ShoppingCart } from 'lucide-react';
 import { callApi, isDemoPreviewActive, isDemoToken, setDemoPreviewActive } from './api/client';
 import { LoginScreen } from './components/admin/LoginModal';
@@ -102,10 +102,13 @@ export default function App() {
   const [trackPhone, setTrackPhone] = useState('');
   const [resumeOrder, setResumeOrder] = useState<Pesanan | null>(null);
 
+  const lastPublicFetchRef = useRef<number>(0);
+
   const loadPublic = useCallback(async () => {
     setPublicError('');
     try {
       const res = await callApi<PublicDataResponse>('get_public_data');
+      lastPublicFetchRef.current = Date.now();
       setPublicData(res);
     } catch (e) {
       setPublicError(e instanceof Error ? e.message : 'Gagal memuat toko.');
@@ -120,6 +123,21 @@ export default function App() {
     }
     loadPublic();
   }, [loadPublic]);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        view !== 'admin' &&
+        view !== 'login' &&
+        Date.now() - lastPublicFetchRef.current > 20000
+      ) {
+        loadPublic();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [loadPublic, view]);
 
   useEffect(() => {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
@@ -296,9 +314,10 @@ export default function App() {
           >
             {pengaturan.logo_url && (
               <img
-                src={normalizeImageUrl(pengaturan.logo_url)}
+                src={normalizeImageUrl(pengaturan.logo_url, 160)}
                 alt={pengaturan.nama_toko}
                 referrerPolicy="no-referrer"
+                decoding="async"
                 className="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0"
               />
             )}
