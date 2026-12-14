@@ -62,8 +62,27 @@ function normalizePayload(action: string, payload: unknown): unknown {
   return payload;
 }
 
+const DEMO_FLAG_KEY = 'toko_pkk_ampel_demo_active_v1';
+
 export function isDemoToken(token = ''): boolean {
   return token.startsWith('DEMO-');
+}
+
+export function isDemoPreviewActive(): boolean {
+  try {
+    return sessionStorage.getItem(DEMO_FLAG_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setDemoPreviewActive(active: boolean): void {
+  try {
+    if (active) sessionStorage.setItem(DEMO_FLAG_KEY, '1');
+    else sessionStorage.removeItem(DEMO_FLAG_KEY);
+  } catch {
+    // ignore storage restriction
+  }
 }
 
 export async function callApi<T = unknown>(
@@ -71,8 +90,23 @@ export async function callApi<T = unknown>(
   data: Record<string, unknown> = {},
   token = ''
 ): Promise<T> {
-  if (!isRemoteMode || isDemoToken(token) || action === 'demo_login') {
+  if (action === 'demo_login') {
+    setDemoPreviewActive(true);
     return runLocalAction<T>(action, token, data);
+  }
+  if (action === 'login') {
+    setDemoPreviewActive(false);
+    if (!isRemoteMode) {
+      return runLocalAction<T>(action, token, data);
+    }
+  } else {
+    const useLocalForThisCall =
+      !isRemoteMode ||
+      isDemoToken(token) ||
+      (!token && isDemoPreviewActive());
+    if (useLocalForThisCall) {
+      return runLocalAction<T>(action, token, data);
+    }
   }
 
   const response = await fetch(API_URL, {

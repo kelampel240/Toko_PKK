@@ -5,13 +5,14 @@
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Clock, MapPin, MessageCircle, ShoppingCart } from 'lucide-react';
-import { callApi } from './api/client';
+import { callApi, isDemoPreviewActive, isDemoToken, setDemoPreviewActive } from './api/client';
 import { LoginScreen } from './components/admin/LoginModal';
 import { CheckoutFlow } from './components/CheckoutFlow';
 import { OrderTracker } from './components/OrderTracker';
 import { Storefront } from './components/Storefront';
 import { CartItem, Pesanan, PublicDataResponse, SessionUser } from './types';
 import { getWhatsAppUrl } from './utils/format';
+import { normalizeImageUrl } from './utils/productImages';
 import { removeQuickAccess } from './utils/quickAccess';
 import { isInsideSurabaya } from './utils/surabaya';
 
@@ -114,6 +115,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (session && isDemoToken(session.token)) {
+      setDemoPreviewActive(true);
+    }
     loadPublic();
   }, [loadPublic]);
 
@@ -137,6 +141,7 @@ export default function App() {
     if (!session) return;
     callApi<SessionUser>('cek_sesi', {}, session.token).catch(() => {
       localStorage.removeItem(SESSION_STORAGE_KEY);
+      setDemoPreviewActive(false);
       setSession(null);
     });
   }, []);
@@ -192,7 +197,9 @@ export default function App() {
 
   const handleLoginSuccess = (ses: SessionUser) => {
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(ses));
+    setDemoPreviewActive(isDemoToken(ses.token));
     setSession(ses);
+    loadPublic();
     setView('admin');
   };
 
@@ -201,6 +208,7 @@ export default function App() {
       removeQuickAccess(session.id_pengguna);
       await callApi('logout', {}, session.token).catch(() => {});
     }
+    setDemoPreviewActive(false);
     localStorage.removeItem(SESSION_STORAGE_KEY);
     setSession(null);
     setView('beranda');
@@ -208,6 +216,7 @@ export default function App() {
   };
 
   const handleLockAdmin = () => {
+    setDemoPreviewActive(false);
     localStorage.removeItem(SESSION_STORAGE_KEY);
     setSession(null);
     setView('login');
@@ -246,6 +255,33 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+      {isDemoPreviewActive() && (
+        <div className="bg-amber-100 border-b border-amber-300 px-4 py-2 text-xs sm:text-sm text-amber-950 no-print">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>Meninjau Mode Demo:</strong> Perubahan foto &amp; pengaturan disimpan sementara di browser.
+            </span>
+            <div className="flex items-center gap-2">
+              {session && (
+                <button
+                  type="button"
+                  onClick={() => setView('admin')}
+                  className="px-2.5 py-1 rounded-lg bg-amber-900 text-white font-semibold"
+                >
+                  Kembali ke Panel Demo
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="px-2.5 py-1 rounded-lg border border-amber-400 bg-white font-semibold"
+              >
+                Keluar Demo (Mode Live)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Top Bar 3-Zona */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/90 no-print">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
@@ -260,7 +296,7 @@ export default function App() {
           >
             {pengaturan.logo_url && (
               <img
-                src={pengaturan.logo_url}
+                src={normalizeImageUrl(pengaturan.logo_url)}
                 alt={pengaturan.nama_toko}
                 referrerPolicy="no-referrer"
                 className="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0"

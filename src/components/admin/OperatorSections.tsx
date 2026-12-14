@@ -33,7 +33,7 @@ import {
   formatTanggal,
   formatTanggalPendek,
 } from '../../utils/format';
-import { resolveProductImage } from '../../utils/productImages';
+import { getFallbackProductImage, normalizeImageUrl, resolveProductImage } from '../../utils/productImages';
 import { SURABAYA_KECAMATAN } from '../../utils/surabaya';
 
 interface SectionProps {
@@ -288,7 +288,7 @@ export const OperatorOrders: React.FC<SectionProps> = ({ data, session, onRefres
                 Tutup
               </button>
             </div>
-            <img src={previewProof} alt="Bukti Bayar" referrerPolicy="no-referrer" className="w-full max-h-[70vh] object-contain rounded-xl bg-slate-100" />
+            <img src={normalizeImageUrl(previewProof)} alt="Bukti Bayar" referrerPolicy="no-referrer" className="w-full max-h-[70vh] object-contain rounded-xl bg-slate-100" />
           </div>
         </div>
       )}
@@ -773,9 +773,13 @@ export const OperatorStok: React.FC<SectionProps> = ({ data, session, onRefresh 
 export const OperatorProduk: React.FC<SectionProps> = ({ data, session, onRefresh }) => {
   const [editing, setEditing] = useState<Partial<Produk> & { stok_awal?: number; gambar_base64?: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [processingPhoto, setProcessingPhoto] = useState(false);
   const [msg, setMsg] = useState('');
+  const [msgError, setMsgError] = useState('');
 
   const openNew = () => {
+    setMsg('');
+    setMsgError('');
     setEditing({
       kode: '',
       nama: '',
@@ -795,15 +799,17 @@ export const OperatorProduk: React.FC<SectionProps> = ({ data, session, onRefres
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editing) return;
+    if (!editing || processingPhoto) return;
     setBusy(true);
     setMsg('');
+    setMsgError('');
     try {
       await callApi('simpan_produk', editing as Record<string, unknown>, session.token);
       setEditing(null);
       await onRefresh();
+      setMsg(`Produk "${editing.nama}" berhasil diperbarui dan langsung tampil di toko.`);
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'Gagal menyimpan produk.');
+      setMsgError(err instanceof Error ? err.message : 'Gagal menyimpan produk.');
     } finally {
       setBusy(false);
     }
@@ -827,6 +833,12 @@ export const OperatorProduk: React.FC<SectionProps> = ({ data, session, onRefres
           <span>Tambah Produk Baru</span>
         </button>
       </div>
+
+      {msg && (
+        <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200 text-sm text-teal-900 font-medium">
+          {msg}
+        </div>
+      )}
 
       {editing && (
         <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
@@ -942,28 +954,95 @@ export const OperatorProduk: React.FC<SectionProps> = ({ data, session, onRefres
                 className="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 text-sm font-mono-num"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Unggah Foto Produk</label>
+            <div className="sm:col-span-3">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Deskripsi Singkat Produk</label>
               <input
-                type="file"
-                accept="image/*"
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (f) {
-                    const b64 = await fileToCompressedBase64(f, 800, 0.8);
-                    setEditing({ ...editing, gambar_base64: b64 });
-                  }
-                }}
-                className="text-xs w-full"
+                type="text"
+                value={editing.deskripsi || ''}
+                onChange={(e) => setEditing({ ...editing, deskripsi: e.target.value })}
+                placeholder="Mis. Gurih renyah buatan ibu-ibu RW 04 Ampel"
+                className="w-full min-h-[42px] px-3 rounded-xl border border-slate-300 text-sm"
               />
+            </div>
+            <div className="sm:col-span-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center gap-4">
+              <img
+                src={
+                  editing.gambar_base64 ||
+                  resolveProductImage(editing.kode || '', editing.foto_url, editing.id_kategori)
+                }
+                alt={editing.nama || 'Preview Foto'}
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  const fb = getFallbackProductImage(editing.kode || '', editing.id_kategori);
+                  if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
+                }}
+                className="w-24 h-20 rounded-xl object-cover bg-white border border-slate-200 shrink-0"
+              />
+              <div className="flex-1 space-y-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Foto Produk (Unggah dari HP/Laptop atau tempel link Google Drive)
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      setProcessingPhoto(true);
+                      setMsgError('');
+                      try {
+                        const b64 = await fileToCompressedBase64(f, 800, 0.8);
+                        setEditing((prev) => (prev ? { ...prev, gambar_base64: b64 } : prev));
+                      } catch {
+                        setMsgError('Gagal memproses file foto. Coba pilih file JPG/PNG lain.');
+                      } finally {
+                        setProcessingPhoto(false);
+                      }
+                    }}
+                    className="text-xs flex-1 min-w-[200px]"
+                  />
+                  {(editing.gambar_base64 || editing.foto_url) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditing((prev) =>
+                          prev ? { ...prev, gambar_base64: undefined, foto_url: '' } : prev
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-lg border border-red-200 bg-white text-xs font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      Pakai Foto Bawaan
+                    </button>
+                  )}
+                </div>
+                {processingPhoto && (
+                  <p className="text-xs font-semibold text-teal-700">Sedang mengompres foto...</p>
+                )}
+                <input
+                  type="url"
+                  value={editing.foto_url || ''}
+                  onChange={(e) =>
+                    setEditing((prev) =>
+                      prev ? { ...prev, foto_url: e.target.value, gambar_base64: undefined } : prev
+                    )
+                  }
+                  placeholder="Atau tempel URL foto / link Google Drive (opsional)"
+                  className="w-full min-h-[38px] px-3 rounded-lg border border-slate-300 bg-white text-xs"
+                />
+              </div>
             </div>
           </div>
 
-          {msg && <p className="text-sm text-red-700">{msg}</p>}
+          {msgError && <p className="text-sm text-red-700 font-medium">{msgError}</p>}
 
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className="min-h-[42px] px-5 rounded-xl bg-teal-700 text-white font-semibold text-sm">
-              {busy ? 'Menyimpan...' : 'Simpan Produk'}
+            <button
+              type="submit"
+              disabled={busy || processingPhoto}
+              className="min-h-[42px] px-5 rounded-xl bg-teal-700 text-white font-semibold text-sm disabled:opacity-60"
+            >
+              {processingPhoto ? 'Memproses Foto...' : busy ? 'Menyimpan...' : 'Simpan Produk'}
             </button>
             <button type="button" onClick={() => setEditing(null)} className="min-h-[42px] px-4 rounded-xl border border-slate-300 text-sm font-semibold">
               Batal
@@ -992,6 +1071,10 @@ export const OperatorProduk: React.FC<SectionProps> = ({ data, session, onRefres
                       src={resolveProductImage(p.kode, p.foto_url, p.id_kategori)}
                       alt={p.nama}
                       referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        const fb = getFallbackProductImage(p.kode, p.id_kategori);
+                        if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
+                      }}
                       className="w-10 h-10 rounded-lg object-cover bg-slate-100 shrink-0"
                     />
                     <div>
@@ -1008,7 +1091,11 @@ export const OperatorProduk: React.FC<SectionProps> = ({ data, session, onRefres
                 <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
                   <button
                     type="button"
-                    onClick={() => setEditing(p)}
+                    onClick={() => {
+                      setMsg('');
+                      setMsgError('');
+                      setEditing({ ...p, gambar_base64: undefined });
+                    }}
                     className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50"
                   >
                     Edit

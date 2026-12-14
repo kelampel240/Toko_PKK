@@ -23,6 +23,7 @@ import {
   Voucher,
 } from '../../types';
 import { fileToCompressedBase64, formatRupiah, formatTanggal } from '../../utils/format';
+import { normalizeImageUrl } from '../../utils/productImages';
 import { buatQrisDinamis, renderQrisDataUrl, validasiPayloadQris } from '../../utils/qris';
 
 interface SuperAdminProps {
@@ -40,6 +41,10 @@ export const SuperAdminPengaturan: React.FC<SuperAdminProps> = ({ data, session,
   const [bannerBase64, setBannerBase64] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    setForm({ ...data.pengaturan });
+  }, [data.pengaturan]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,7 +132,24 @@ export const SuperAdminPengaturan: React.FC<SuperAdminProps> = ({ data, session,
               className="text-xs w-full"
             />
             {(logoBase64 || form.logo_url) && (
-              <img src={logoBase64 || form.logo_url} alt="Logo" className="h-12 mt-2 object-contain" />
+              <div className="mt-2 flex items-center gap-3">
+                <img
+                  src={logoBase64 || normalizeImageUrl(form.logo_url)}
+                  alt="Logo"
+                  referrerPolicy="no-referrer"
+                  className="h-12 w-12 rounded-lg object-cover border border-slate-200"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogoBase64('');
+                    setForm({ ...form, logo_url: '' });
+                  }}
+                  className="text-xs font-semibold text-red-700 hover:underline"
+                >
+                  Hapus Logo
+                </button>
+              </div>
             )}
           </div>
           <div>
@@ -141,6 +163,26 @@ export const SuperAdminPengaturan: React.FC<SuperAdminProps> = ({ data, session,
               }}
               className="text-xs w-full"
             />
+            {(bannerBase64 || form.banner_url) && (
+              <div className="mt-2 flex items-center gap-3">
+                <img
+                  src={bannerBase64 || normalizeImageUrl(form.banner_url)}
+                  alt="Preview Banner"
+                  referrerPolicy="no-referrer"
+                  className="h-14 w-24 rounded-lg object-cover border border-slate-200"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBannerBase64('');
+                    setForm({ ...form, banner_url: '' });
+                  }}
+                  className="text-xs font-semibold text-red-700 hover:underline"
+                >
+                  Pakai Banner Bawaan
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -265,6 +307,12 @@ export const SuperAdminQris: React.FC<SuperAdminProps> = ({ data, session, onRef
   const [scanError, setScanError] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    setPayload(data.pengaturan.qris_payload || '');
+    setMerchantName(data.pengaturan.qris_nama_merchant || '');
+    setKodeUnik(data.pengaturan.kode_unik_qris !== 'FALSE');
+  }, [data.pengaturan]);
 
   const validation = validasiPayloadQris(payload);
 
@@ -793,6 +841,10 @@ export const SuperAdminMenu: React.FC<SuperAdminProps> = ({ data, session, onRef
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    setMenus([...data.menu]);
+  }, [data.menu]);
 
   const moveItem = (fromIdx: number, toIdx: number) => {
     if (toIdx < 0 || toIdx >= menus.length) return;

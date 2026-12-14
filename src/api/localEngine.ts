@@ -944,7 +944,11 @@ export async function runLocalAction<T = unknown>(action: string, token: string,
     const nama = String(data.nama || '').trim();
     if (!kode || !nama) throw new Error('Kode dan nama produk wajib diisi.');
     const existing = db.produk.find((p) => p.kode.toUpperCase() === kode);
-    const fotoUrl = data.gambar_base64 ? String(data.gambar_base64) : String(data.foto_url || existing?.foto_url || '');
+    const fotoUrl = data.gambar_base64
+      ? String(data.gambar_base64)
+      : data.foto_url !== undefined
+        ? String(data.foto_url)
+        : existing?.foto_url || '';
     const obj: Produk = {
       kode,
       nama,

@@ -38,10 +38,29 @@ const CATEGORY_FALLBACK_IMAGE: Record<string, string> = {
   'KAT-5': imgKerajinan,
 };
 
-export function resolveProductImage(kode: string, fotoUrl?: string, idKategori?: string): string {
-  if (fotoUrl && fotoUrl.trim() !== '') {
-    return fotoUrl;
+export function extractDriveFileId(url?: string): string {
+  const s = (url || '').trim();
+  if (!s) return '';
+  const matchFile = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (matchFile) return matchFile[1];
+  const matchLh3 = s.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+  if (matchLh3) return matchLh3[1];
+  const matchParam = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (matchParam && s.includes('drive.google.com')) return matchParam[1];
+  return '';
+}
+
+export function normalizeImageUrl(url?: string): string {
+  const s = (url || '').trim();
+  if (!s) return '';
+  const driveId = extractDriveFileId(s);
+  if (driveId) {
+    return `https://lh3.googleusercontent.com/d/${driveId}=w800`;
   }
+  return s;
+}
+
+export function getFallbackProductImage(kode: string, idKategori?: string): string {
   if (SEED_IMAGE_MAP[kode]) {
     return SEED_IMAGE_MAP[kode];
   }
@@ -49,4 +68,12 @@ export function resolveProductImage(kode: string, fotoUrl?: string, idKategori?:
     return CATEGORY_FALLBACK_IMAGE[idKategori];
   }
   return imgKripikPisang;
+}
+
+export function resolveProductImage(kode: string, fotoUrl?: string, idKategori?: string): string {
+  const normalized = normalizeImageUrl(fotoUrl);
+  if (normalized !== '') {
+    return normalized;
+  }
+  return getFallbackProductImage(kode, idKategori);
 }

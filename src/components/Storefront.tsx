@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { CartItem, Kategori, PengaturanMap, Produk, PromoProduk, Voucher } from '../types';
 import { formatRupiah } from '../utils/format';
-import { HERO_IMAGE_PATH, resolveProductImage } from '../utils/productImages';
+import { HERO_IMAGE_PATH, getFallbackProductImage, normalizeImageUrl, resolveProductImage } from '../utils/productImages';
 import { DynamicIcon } from './DynamicIcon';
 
 interface StorefrontProps {
@@ -162,9 +162,14 @@ export const Storefront: React.FC<StorefrontProps> = ({
 
           <div className="lg:col-span-6 min-h-[240px] lg:min-h-[400px] bg-slate-100 relative overflow-hidden">
             <img
-              src={pengaturan.banner_url || HERO_IMAGE_PATH}
+              src={normalizeImageUrl(pengaturan.banner_url) || HERO_IMAGE_PATH}
               alt={pengaturan.nama_toko}
               referrerPolicy="no-referrer"
+              onError={(e) => {
+                if (e.currentTarget.src !== HERO_IMAGE_PATH) {
+                  e.currentTarget.src = HERO_IMAGE_PATH;
+                }
+              }}
               className="w-full h-full object-cover"
             />
           </div>
@@ -343,6 +348,12 @@ export const Storefront: React.FC<StorefrontProps> = ({
                       alt={p.nama}
                       loading="lazy"
                       referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        const fb = getFallbackProductImage(p.kode, p.id_kategori);
+                        if (e.currentTarget.src !== fb) {
+                          e.currentTarget.src = fb;
+                        }
+                      }}
                       className={`w-full h-full object-cover ${outOfStock ? 'opacity-50 grayscale' : ''}`}
                     />
                   </div>

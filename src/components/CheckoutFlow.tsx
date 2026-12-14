@@ -19,7 +19,7 @@ import {
 import { callApi } from '../api/client';
 import { CartItem, CustomerProfile, PengaturanMap, Pesanan, Produk, Voucher } from '../types';
 import { fileToCompressedBase64, formatRupiah, isValidIndoPhone } from '../utils/format';
-import { resolveProductImage } from '../utils/productImages';
+import { normalizeImageUrl, resolveProductImage } from '../utils/productImages';
 import { buatQrisDinamis, renderQrisDataUrl } from '../utils/qris';
 import { SURABAYA_KECAMATAN } from '../utils/surabaya';
 
@@ -736,7 +736,7 @@ export const CheckoutFlow: React.FC<CheckoutFlowProps> = ({
                 <div className="flex flex-col items-center space-y-4">
                   {pengaturan.logo_url && (
                     <img
-                      src={pengaturan.logo_url}
+                      src={normalizeImageUrl(pengaturan.logo_url)}
                       alt={pengaturan.nama_toko}
                       referrerPolicy="no-referrer"
                       className="h-12 object-contain"
