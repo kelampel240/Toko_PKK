@@ -1,0 +1,6 @@
+{
+  "name": "Toko PKK Kelurahan Ampel",
+  "description": "Toko online sistem titip jual (konsinyasi) UMKM warga binaan TP PKK Kelurahan Ampel, Surabaya.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
